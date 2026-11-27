@@ -1,21 +1,15 @@
-
 import streamlit as st
-import torch
 import cv2
-import pandas as pd
+import torch
 import tempfile
 import time
-import os
 
 from ultralytics import YOLO
 from PIL import Image
 from pathlib import Path
 
 
-# ==========================================
-# 1. PAGE CONFIGURATION
-# ==========================================
-
+# Page configuration
 st.set_page_config(
     page_title="RiverVision AI",
     page_icon="🌊",
@@ -23,265 +17,174 @@ st.set_page_config(
 )
 
 
-# ==========================================
-# 2. DEVICE AND MODEL CONFIGURATION
-# ==========================================
-
+# Device configuration
 device = "mps" if torch.backends.mps.is_available() else "cpu"
 
-BASE_DIR = Path(__file__).parent
 
-MODEL_PATH = BASE_DIR / (
-    "checkpoints/yolo/yolov8n_rivervision/weights/best.pt"
-)
-
-COMPARISON_PATH = BASE_DIR / (
-    "checkpoints/final_model_comparison/final_model_comparison.csv"
-)
-
-
-# ==========================================
-# 3. LOAD TRAINED MODEL
-# ==========================================
-
+# Load trained model
 @st.cache_resource
 def load_model():
-    return YOLO(str(MODEL_PATH))
 
+    model_path = (
+        Path(__file__).parent
+        / "checkpoints/yolo/yolov8n_rivervision/weights/best.pt"
+    )
 
-if not MODEL_PATH.exists():
-    st.error(f"Model file not found: {MODEL_PATH}")
-    st.stop()
+    return YOLO(str(model_path))
+
 
 model = load_model()
 
 
-# ==========================================
-# 4. SIDEBAR NAVIGATION
-# ==========================================
-
+# Sidebar navigation
 st.sidebar.title("🌊 RiverVision AI")
 
 page = st.sidebar.radio(
     "Navigation",
-    [
-        "Home",
-        "Image Detection",
-        "Video Detection",
-        "Model Comparison",
-        "About Project"
-    ]
+    ["Home", "Image Detection", "Video Detection"]
 )
-
-st.sidebar.divider()
-
-st.sidebar.subheader("Detection Settings")
 
 confidence = st.sidebar.slider(
     "Confidence Threshold",
-    min_value=0.05,
-    max_value=0.95,
+    min_value=0.10,
+    max_value=1.0,
     value=0.25,
     step=0.05
 )
 
-st.sidebar.write("Model: YOLOv8n")
-st.sidebar.write(f"Device: {device.upper()}")
 
-st.sidebar.divider()
-
-st.sidebar.caption(
-    "RiverVision AI | Environmental Monitoring"
-)
-
-
-# ==========================================
-# 5. HOME PAGE
-# ==========================================
-
+# HOME PAGE
 if page == "Home":
 
     st.title("🌊 RiverVision AI")
 
     st.subheader(
-        "Intelligent River Waste and Vegetation Detection"
+        "Floating Waste and River Vegetation Detection"
     )
 
     st.write(
-        "RiverVision AI is a deep learning-based "
-        "environmental monitoring system designed to "
-        "detect floating waste and river vegetation "
-        "in images and videos."
+        """
+        RiverVision AI is a deep learning-based environmental
+        monitoring system designed to detect floating waste
+        and river vegetation in images and videos.
+        """
     )
 
     st.divider()
 
-    st.header("Project Highlights")
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Detection Classes", "2")
-    col2.metric("Models Compared", "2")
-    col3.metric("Recorded Video FPS", "29.39")
-    col4.metric("Selected Model", "YOLOv8n")
-
-    st.caption(
-        "FPS measured during the original MacBook video experiment."
-    )
-
-    st.divider()
-
-    st.header("Detection Categories")
+    st.subheader("Detection Categories")
 
     col1, col2 = st.columns(2)
 
     with col1:
-
-        st.subheader("🗑️ Floating Waste")
-
+        st.info("Floating Waste")
         st.write(
-            "Detects floating garbage, plastic waste "
-            "and other unwanted materials in rivers."
+            "Detects floating garbage and waste materials."
         )
 
     with col2:
-
-        st.subheader("🌿 River Vegetation")
-
+        st.info("River Vegetation")
         st.write(
-            "Detects aquatic plants and vegetation "
-            "present in river environments."
+            "Detects vegetation present in river environments."
         )
 
     st.divider()
 
-    st.header("Application Features")
+    st.subheader("Project Highlights")
 
-    st.markdown("""
-    - Image-based object detection
-    - Near-real-time video processing
-    - Bounding boxes and confidence scores
-    - Object counting
-    - Model performance comparison
-    - Adjustable confidence threshold
-    """)
+    col1, col2, col3 = st.columns(3)
 
+    col1.metric("Detection Classes", 2)
+    col2.metric("Detection Model", "YOLOv8n")
+    col3.metric("Video Benchmark FPS", 29.39)
 
-# ==========================================
-# 6. IMAGE DETECTION PAGE
-# ==========================================
-
-elif page == "Image Detection":
-
-    st.title("📷 Image Detection")
+    st.subheader("Technologies Used")
 
     st.write(
-        "Upload a river image to detect floating waste "
-        "and river vegetation."
+        "Python | PyTorch | YOLOv8 | OpenCV | Streamlit"
     )
 
-    uploaded_file = st.file_uploader(
-        "Upload an image",
+
+# IMAGE DETECTION PAGE
+elif page == "Image Detection":
+
+    st.title("Image Detection")
+
+    uploaded_image = st.file_uploader(
+        "Upload a river image",
         type=["jpg", "jpeg", "png"]
     )
 
-    if uploaded_file is not None:
+    if uploaded_image is not None:
 
-        image = Image.open(uploaded_file).convert("RGB")
+        image = Image.open(uploaded_image).convert("RGB")
 
-        if st.button("Detect Objects", type="primary"):
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.subheader("Original Image")
+            st.image(image)
+
+        if st.button("Detect Objects"):
 
             with st.spinner("Detecting objects..."):
 
                 results = model.predict(
                     source=image,
                     conf=confidence,
-                    imgsz=640,
                     device=device,
                     verbose=False
                 )
 
-                detected_image = results[0].plot()
+                result = results[0]
 
-                detected_rgb = cv2.cvtColor(
+                detected_image = result.plot()
+
+                detected_image = cv2.cvtColor(
                     detected_image,
                     cv2.COLOR_BGR2RGB
                 )
 
-                classes = results[0].boxes.cls.cpu().tolist()
-
-                waste_count = classes.count(0)
-                vegetation_count = classes.count(1)
-
-                success, buffer = cv2.imencode(
-                    ".jpg",
-                    detected_image
-                )
-
-                st.session_state["image_result"] = {
-                    "file": uploaded_file.getvalue(),
-                    "confidence": confidence,
-                    "image": detected_rgb,
-                    "waste": waste_count,
-                    "vegetation": vegetation_count,
-                    "total": len(classes),
-                    "download": buffer.tobytes() if success else None
-                }
-
-        result = st.session_state.get("image_result")
-
-        if (
-            result is not None
-            and result["file"] == uploaded_file.getvalue()
-            and result["confidence"] == confidence
-        ):
-
-            st.success("Detection completed successfully!")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.subheader("Original Image")
-                st.image(image)
-
             with col2:
-
                 st.subheader("Detected Image")
-                st.image(result["image"])
+                st.image(detected_image)
 
-            st.divider()
+            # Count detected objects
+            classes = result.boxes.cls.cpu().tolist()
+
+            floating_waste = classes.count(0)
+            river_vegetation = classes.count(1)
 
             st.subheader("Detection Summary")
 
             col1, col2, col3 = st.columns(3)
 
-            col1.metric("Floating Waste", result["waste"])
-            col2.metric("River Vegetation", result["vegetation"])
-            col3.metric("Total Detections", result["total"])
+            col1.metric(
+                "Floating Waste",
+                floating_waste
+            )
 
-        else:
+            col2.metric(
+                "River Vegetation",
+                river_vegetation
+            )
 
-            st.subheader("Original Image")
-            st.image(image, width=600)
+            col3.metric(
+                "Total Objects",
+                len(classes)
+            )
+
+            st.success("Image detection completed!")
 
 
-# ==========================================
-# 7. VIDEO DETECTION PAGE
-# ==========================================
-
+# VIDEO DETECTION PAGE
 elif page == "Video Detection":
 
-    st.title("🎥 Video Detection")
-
-    st.write(
-        "Upload a river video to detect floating waste "
-        "and river vegetation in individual frames."
-    )
+    st.title("Video Detection")
 
     uploaded_video = st.file_uploader(
         "Upload a river video",
-        type=["mp4", "avi", "mov"]
+        type=["mp4", "mov", "avi"]
     )
 
     if uploaded_video is not None:
@@ -293,440 +196,122 @@ elif page == "Video Detection":
         with center:
             st.video(uploaded_video)
 
-        if st.button("Process Video", type="primary"):
+        if st.button("Process Video"):
 
-            st.session_state.pop("video_result", None)
+            # Save uploaded video temporarily
+            with tempfile.TemporaryDirectory() as temp_dir:
 
-            input_path = None
-            output_path = None
-            cap = None
-            writer = None
+                video_path = Path(temp_dir) / uploaded_video.name
 
-            try:
+                video_path.write_bytes(
+                    uploaded_video.getvalue()
+                )
 
-                # Create temporary input video
-
-                suffix = Path(uploaded_video.name).suffix
-
-                with tempfile.NamedTemporaryFile(
-                    delete=False,
-                    suffix=suffix
-                ) as temp_video:
-
-                    temp_video.write(uploaded_video.getvalue())
-                    input_path = temp_video.name
-
-                # Read input video
-
-                cap = cv2.VideoCapture(input_path)
+                cap = cv2.VideoCapture(str(video_path))
 
                 if not cap.isOpened():
-                    raise ValueError("Unable to open video.")
-
-                width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-                height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-                fps = cap.get(cv2.CAP_PROP_FPS)
+                    st.error("Unable to open the video.")
+                    st.stop()
 
                 total_frames = int(
                     cap.get(cv2.CAP_PROP_FRAME_COUNT)
                 )
 
-                if fps <= 0:
-                    fps = 30
-
-                # Create output video
-
-                with tempfile.NamedTemporaryFile(
-                    delete=False,
-                    suffix=".mp4"
-                ) as temp_output:
-
-                    output_path = temp_output.name
-
-                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-
-                writer = cv2.VideoWriter(
-                    output_path,
-                    fourcc,
-                    fps,
-                    (width, height)
-                )
-
-                if not writer.isOpened():
-                    raise ValueError("Unable to create output video.")
-
                 progress_bar = st.progress(0)
-                status = st.empty()
+
                 left, center, right = st.columns([1, 3, 1])
+
                 with center:
-                    frame_preview = st.empty()
+                    frame_placeholder = st.empty()
+
+                fps_placeholder = st.empty()
 
                 processed_frames = 0
-
                 start_time = time.time()
 
-                # Process each frame
+                try:
 
-                while True:
+                    while cap.isOpened():
 
-                    ret, frame = cap.read()
+                        success, frame = cap.read()
 
-                    if not ret:
-                        break
+                        if not success:
+                            break
 
-                    results = model.predict(
-                        source=frame,
-                        conf=confidence,
-                        imgsz=640,
-                        device=device,
-                        verbose=False
-                    )
+                        results = model.predict(
+                            source=frame,
+                            conf=confidence,
+                            device=device,
+                            verbose=False
+                        )
 
-                    annotated_frame = results[0].plot()
+                        annotated_frame = results[0].plot()
 
-                    writer.write(annotated_frame)
-
-                    processed_frames += 1
-
-                    # Update preview every 10 frames
-
-                    if processed_frames % 10 == 0:
-
-                        frame_preview.image(
+                        annotated_frame = cv2.cvtColor(
                             annotated_frame,
-                            channels="BGR",
-                            caption="Detection Preview"
+                            cv2.COLOR_BGR2RGB
+                        )
+
+                        processed_frames += 1
+
+                        elapsed_time = time.time() - start_time
+
+                        processing_fps = (
+                            processed_frames / elapsed_time
+                        )
+
+                        # Display detected frame
+                        frame_placeholder.image(
+                            annotated_frame
+                        )
+
+                        fps_placeholder.write(
+                            f"Processing FPS: {processing_fps:.2f}"
                         )
 
                         if total_frames > 0:
 
-                            progress = min(
-                                processed_frames / total_frames,
-                                1.0
+                            progress_bar.progress(
+                                min(
+                                    processed_frames / total_frames,
+                                    1.0
+                                )
                             )
 
-                            progress_bar.progress(progress)
-
-                        status.write(
-                            f"Processed {processed_frames} frames"
-                        )
-
-                cap.release()
-                writer.release()
+                finally:
+                    cap.release()
 
                 total_time = time.time() - start_time
 
-                if processed_frames == 0:
-                    raise ValueError("No video frames were processed.")
+                if processed_frames > 0:
 
-                processing_fps = (
-                    processed_frames / total_time
-                )
+                    st.success("Video detection completed!")
 
-                progress_bar.progress(100)
-                status.success("Video processing completed!")
+                    st.subheader("Video Detection Summary")
 
-                frame_preview.empty()
+                    col1, col2, col3 = st.columns(3)
 
-                # Store video results
+                    col1.metric(
+                        "Processed Frames",
+                        processed_frames
+                    )
 
-                with open(output_path, "rb") as video_file:
+                    col2.metric(
+                        "Processing Time",
+                        f"{total_time:.2f} sec"
+                    )
 
-                    st.session_state["video_result"] = {
-                        "file_id": uploaded_video.file_id,
-                        "confidence": confidence,
-                        "video": video_file.read(),
-                        "frames": processed_frames,
-                        "fps": processing_fps,
-                        "time": total_time
-                    }
+                    col3.metric(
+                        "Average FPS",
+                        f"{processed_frames / total_time:.2f}"
+                    )
 
-            except Exception as error:
+                else:
+                    st.error("No video frames could be processed.")
 
-                st.error(f"Video processing failed: {error}")
 
-            finally:
-
-                if cap is not None:
-                    cap.release()
-
-                if writer is not None:
-                    writer.release()
-
-                if input_path and os.path.exists(input_path):
-                    os.remove(input_path)
-
-                if output_path and os.path.exists(output_path):
-                    os.remove(output_path)
-
-        # Display saved video results
-
-        video_result = st.session_state.get("video_result")
-
-        if (
-            video_result is not None
-            and video_result["file_id"] == uploaded_video.file_id
-            and video_result["confidence"] == confidence
-        ):
-
-            st.divider()
-
-            st.subheader("Video Processing Summary")
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric(
-                "Processed Frames",
-                video_result["frames"]
-            )
-
-            col2.metric(
-                "Processing FPS",
-                round(video_result["fps"], 2)
-            )
-
-            col3.metric(
-                "Processing Time",
-                f'{video_result["time"]:.2f} sec'
-            )
-
-            st.subheader("Detected Video")
-
-            left, center, right = st.columns([1, 3, 1])
-
-            with center:
-                st.video(
-                    video_result["video"],
-                    format="video/mp4"
-                )
-
-# ==========================================
-# 8. MODEL COMPARISON PAGE
-# ==========================================
-
-elif page == "Model Comparison":
-
-    st.title("📊 Model Comparison")
-
-    st.write(
-        "Performance comparison between the optimized "
-        "Custom CNN and fine-tuned YOLOv8n."
-    )
-
-    if COMPARISON_PATH.exists():
-
-        comparison_df = pd.read_csv(
-            COMPARISON_PATH,
-            index_col=0
-        )
-
-        st.subheader("Overall Model Performance")
-
-        st.dataframe(comparison_df.round(4))
-
-        # Detection metrics
-
-        st.subheader("Detection Performance")
-
-        detection_metrics = [
-            "Precision",
-            "Recall",
-            "F1 Score",
-            "Mean IoU"
-        ]
-
-        available_metrics = [
-            metric for metric in detection_metrics
-            if metric in comparison_df.index
-        ]
-
-        if available_metrics:
-
-            detection_df = (
-                comparison_df.loc[available_metrics] * 100
-            )
-
-            st.bar_chart(detection_df)
-
-            st.caption("Detection performance in percentage.")
-
-        # mAP comparison
-
-        st.subheader("Mean Average Precision Comparison")
-
-        map_metrics = [
-            "mAP@50",
-            "mAP@75",
-            "mAP@50-95",
-            "mAR@100"
-        ]
-
-        available_metrics = [
-            metric for metric in map_metrics
-            if metric in comparison_df.index
-        ]
-
-        if available_metrics:
-
-            map_df = (
-                comparison_df.loc[available_metrics] * 100
-            )
-
-            st.bar_chart(map_df)
-
-            st.caption("mAP and mAR values in percentage.")
-
-        # Speed comparison
-
-        st.subheader("Forward-Pass Speed Comparison")
-
-        if "FPS" in comparison_df.index:
-
-            st.bar_chart(
-                comparison_df.loc[["FPS"]].T
-            )
-
-        # Model complexity
-
-        st.subheader("Model Complexity")
-
-        if "Total Parameters" in comparison_df.index:
-
-            st.bar_chart(
-                comparison_df.loc[["Total Parameters"]].T
-            )
-
-        # Training time
-
-        st.subheader("Training Time Comparison")
-
-        if "Training Time (Minutes)" in comparison_df.index:
-
-            st.bar_chart(
-                comparison_df.loc[
-                    ["Training Time (Minutes)"]
-                ].T
-            )
-
-        st.divider()
-
-        st.subheader("Final Model Selection")
-
-        st.success("Selected Model: Fine-tuned YOLOv8n")
-
-        st.write(
-            "YOLOv8n achieved better precision, recall, "
-            "F1 score and mAP than the Custom CNN."
-        )
-
-        st.write(
-            "The Custom CNN achieved faster forward-pass "
-            "inference with fewer parameters."
-        )
-
-    else:
-
-        st.warning(
-            "Model comparison CSV file was not found."
-        )
-
-        st.write(COMPARISON_PATH)
-
-
-# ==========================================
-# 9. ABOUT PROJECT PAGE
-# ==========================================
-
-elif page == "About Project":
-
-    st.title("ℹ️ About RiverVision AI")
-
-    st.header("Project Overview")
-
-    st.write(
-        "RiverVision AI is an AI-powered environmental "
-        "monitoring prototype that detects floating waste "
-        "and river vegetation using deep learning."
-    )
-
-    st.header("Problem Statement")
-
-    st.write(
-        "Manual river monitoring is time-consuming. "
-        "This project explores automated object detection "
-        "to support environmental monitoring."
-    )
-
-    st.header("Dataset")
-
-    st.write(
-        "Floating Waste and River Vegetation Dataset"
-    )
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Training Images", "1,096")
-    col2.metric("Validation Images", "310")
-    col3.metric("Testing Images", "158")
-
-    st.header("Project Methodology")
-
-    st.markdown("""
-    1. Dataset collection and exploration
-    2. Data cleaning and preprocessing
-    3. Custom CNN architecture development
-    4. Custom CNN training and optimization
-    5. YOLOv8n transfer learning
-    6. Model evaluation and comparison
-    7. Image and video object detection
-    8. Streamlit application development
-    """)
-
-    st.header("Technologies Used")
-
-    st.markdown("""
-    - Python
-    - PyTorch
-    - Convolutional Neural Networks
-    - YOLOv8n
-    - OpenCV
-    - NumPy
-    - Pandas
-    - Matplotlib
-    - Streamlit
-    """)
-
-    st.header("Applications")
-
-    st.markdown("""
-    - River pollution monitoring
-    - Floating waste identification
-    - Aquatic vegetation monitoring
-    - Environmental research
-    - Support for river cleaning initiatives
-    """)
-
-    st.header("Limitations")
-
-    st.write(
-        "Detection performance depends on image quality, "
-        "lighting, object size and training data. "
-        "The application is a research prototype and "
-        "may miss objects or produce incorrect detections."
-    )
-
-    st.header("Future Enhancements")
-
-    st.markdown("""
-    - Improve detection accuracy
-    - Expand the training dataset
-    - Waste severity estimation
-    - Drone-based river monitoring
-    - Object tracking
-    """)
-
-    st.divider()
-
-    st.caption(
-        "RiverVision AI — Deep Learning for Environmental Monitoring"
-    )
+# Sidebar footer
+st.sidebar.divider()
+st.sidebar.caption(
+    "RiverVision AI | Environmental Monitoring"
+)
