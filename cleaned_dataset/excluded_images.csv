@@ -1,0 +1,14 @@
+Split,Image
+train,FOTO_0222.jpg
+train,FOTO_0230.jpg
+train,FOTO_0234.jpg
+train,FOTO_0246.jpg
+train,FOTO_0254.jpg
+train,FOTO_0271.jpg
+train,FOTO_0277.jpg
+train,FOTO_0301.jpg
+val,FOTO_0224.jpg
+val,FOTO_0228.jpg
+val,FOTO_0270.jpg
+val,FOTO_0281.jpg
+val,FOTO_0305.jpg

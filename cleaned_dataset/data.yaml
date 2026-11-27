@@ -1,0 +1,8 @@
+path: /Users/movvahimasameera/Desktop/innomatics/CNN/River_Vision_AI/cleaned_dataset
+train: train/images
+val: val/images
+test: test/images
+nc: 2
+names:
+- floating_waste
+- river_vegetation
